@@ -1096,15 +1096,16 @@ function seiteErgebnis(){
     <div class="abgabe-schritt ${S.songGesendet?"erledigt":""}"><div class="nr">${S.songGesendet?"✓":"1"}</div><div style="flex:1">
       <b>Schickt euren Song an ${LEHRKRAFT}.</b><br><span class="muted">Tippt auf „Song senden“, dann auf <b>AirDrop</b> und wählt den Mac von ${LEHRKRAFT}. Euer Song kommt dort mit euren Namen an.</span>
       <p style="margin:10px 0 0"><button id="teilen" disabled>Wird vorbereitet …</button> <span class="rueck" id="sendestatus"></span></p></div></div>
-    ${S.songGesendet?`<div class="abgabe-schritt"><div class="nr">2</div><div style="flex:1"><b>Fertig? Dann macht das iPad für die nächste Gruppe frei.</b>
-      <p style="margin:10px 0 0"><button class="gefahr" id="neustart">Neu starten</button></p></div></div>`:""}
+    <div class="abgabe-schritt"><div class="nr">2</div><div style="flex:1"><b>Fertig? Dann macht das iPad für die nächste Gruppe frei.</b>
+      ${S.songGesendet?"":`<br><span class="muted">🔒 Der Knopf wird freigeschaltet, sobald euer Song gesendet ist.</span>`}
+      <p style="margin:10px 0 0"><button class="gefahr" id="neustart" ${S.songGesendet?"":"disabled"}>Neu starten</button></p></div></div>
   </div>`;
   const pl=$("#play"); if(pl){ knopf(pl, false); pl.onclick = e => songAbspielen(e.currentTarget, true); }
   let dateien = null; const tb = $("#teilen");
   ergebnisVorbereiten().then(d=>{ dateien = d; if(tb){ tb.disabled = false; tb.textContent = S.songGesendet ? "Noch einmal senden" : "Song senden"; } })
     .catch(()=>{ if(tb) tb.textContent = "Vorbereiten hat nicht geklappt"; });
   tb.onclick = () => { if(dateien) ergebnisTeilen(dateien); };
-  const nb=$("#neustart"); if(nb) nb.onclick = () => popup(`<div class="kicker">Achtung</div><h2>Seid ihr sicher?</h2>
+  const nb=$("#neustart"); if(nb && S.songGesendet) nb.onclick = () => popup(`<div class="kicker">Achtung</div><h2>Seid ihr sicher?</h2>
     <p>Euer Fortschritt geht verloren: Namen, Antworten und euer Song werden auf diesem iPad gelöscht. Die App beginnt wieder von vorne.</p>`,
     `<button class="sek" onclick="zu()">Abbrechen</button><button class="gefahr" onclick="neuStarten()">Ja, neu starten</button>`, "warnung");
 }
