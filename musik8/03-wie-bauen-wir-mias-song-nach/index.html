@@ -172,6 +172,9 @@ table.plan tr.mark td:first-child{border-radius:8px 0 0 8px}table.plan tr.mark t
 .zelle.spielt .region{box-shadow:0 0 18px var(--f)}
 .abspielkopf{position:absolute;top:0;bottom:0;width:2px;background:#fff;box-shadow:0 0 10px #fff,0 0 20px var(--accent);pointer-events:none;display:none;z-index:2}
 .abspielkopf:before{content:"";position:absolute;top:0;left:-6px;border:7px solid transparent;border-top:9px solid #fff}
+.raster.zeiger .lineal{cursor:pointer;touch-action:none}
+.raster.zeiger .lineal:hover{background-color:#141c3a}
+.cursor-tipp{margin-left:auto;font-size:14px;color:var(--muted)}
 .fenster-fuss{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:10px 12px;border-top:1px solid #2a3157;background:#10142a}
 /* Seitenpanel (Loop-Bank, Mixer, Effekt-Rack) */
 .seite{background:var(--panel);border:1px solid #2a3157;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.45)}
@@ -396,7 +399,34 @@ function stopp(){
   document.querySelectorAll("[data-play]").forEach(b=>knopf(b,false));
   document.querySelectorAll(".abspielkopf").forEach(k=>k.style.display="none");
   $("#lcdTakt").textContent = "1";
+  cursorZeigen();
 }
+/* Abspielkopf frei setzen (ab dem Mixing): oben auf die Takt-Zahlen tippen oder ziehen */
+let cursorPos = 0, letzterMix = false;                     // Position in Zellen (0,5 = ein Takt)
+const cursorErlaubt = () => (S.seite==="a2" && S.schritt>=3) || S.seite==="fertigsong";
+function kopfSetzen(pos){
+  const k=document.querySelector(".abspielkopf"), r0=document.querySelector('.lineal[data-spalte="0"]'), r7=document.querySelector(`.lineal[data-spalte="${SPALTEN-1}"]`);
+  if(!k || !r0 || !r7) return;
+  const x0 = r0.offsetLeft, x1 = r7.offsetLeft + r7.offsetWidth;
+  k.style.left = (x0 + (x1-x0)*pos/SPALTEN - 1) + "px"; k.style.display = "block";
+}
+function cursorZeigen(){ if(!cursorErlaubt()) return; kopfSetzen(cursorPos); const l=$("#lcdTakt"); if(l) l.textContent = String(Math.floor(cursorPos*2)+1); }
+function bindeLineal(){
+  if(!cursorErlaubt()) return;
+  const raster = document.querySelector(".raster"); if(!raster) return; raster.classList.add("zeiger");
+  const r0=document.querySelector('.lineal[data-spalte="0"]'), r7=document.querySelector(`.lineal[data-spalte="${SPALTEN-1}"]`);
+  const posVon = x => { const a=r0.getBoundingClientRect(), b=r7.getBoundingClientRect();
+    return Math.max(0, Math.min(SPALTEN-.5, Math.floor((x-a.left)/(b.right-a.left)*SPALTEN*2)/2)); };
+  let zieht = false, liefVorher = false;
+  document.querySelectorAll(".lineal").forEach(l=>{
+    l.onpointerdown = e => { zieht = true; liefVorher = !!(wiedergabe && wiedergabe.knoten); if(liefVorher) stopp();
+      l.setPointerCapture(e.pointerId); cursorPos = posVon(e.clientX); cursorZeigen(); e.preventDefault(); };
+    l.onpointermove = e => { if(!zieht) return; cursorPos = posVon(e.clientX); cursorZeigen(); };
+    l.onpointerup = l.onpointercancel = () => { if(!zieht) return; zieht = false; if(liefVorher) songAbspielen($("#play"), letzterMix); };
+  });
+  cursorZeigen();
+}
+const CURSOR_TIPP = `<span class="cursor-tipp">👆 Tippt oben auf eine Takt-Zahl. Dann startet der Song dort.</span>`;
 // Mias Melodie (synth_2) ist vier Takte lang = zwei Zellen: gerade Zelle spielt die erste, ungerade die zweite Hälfte
 function versatz(id, i, dauer){ const n = Math.round(puffer[id].duration / dauer); return n > 1 ? (i % n) * dauer : 0; }
 async function loopVorhoeren(id){
@@ -436,11 +466,11 @@ function kette(c, ziel, t0, songEnde, mitMix){
     Object.assign(knoten, {hallNass, echo, rueck, echoNass});
   }
   const m = mitMix ? S.master/100 : .8;
-  master.gain.setValueAtTime(m, t0);
+  master.gain.setValueAtTime(m, Math.max(0, t0));
   if(mitMix && (S.ende==="leiser"||S.ende==="lauter")){
     const dauer = Math.min(songEnde-t0, FX.endeTakte()*BEAT*4), st = S.fx.ende.staerke/100;
-    if(S.ende==="leiser"){ master.gain.setValueAtTime(m, songEnde-dauer); master.gain.linearRampToValueAtTime(Math.max(0.0001, m*(1-st)), songEnde); }
-    else { master.gain.setValueAtTime(m*(1-0.6*st), songEnde-dauer); master.gain.linearRampToValueAtTime(Math.min(1.2, m*(1+0.4*st)), songEnde); }
+    if(S.ende==="leiser"){ master.gain.setValueAtTime(m, Math.max(0, songEnde-dauer)); master.gain.linearRampToValueAtTime(Math.max(0.0001, m*(1-st)), songEnde); }
+    else { master.gain.setValueAtTime(m*(1-0.6*st), Math.max(0, songEnde-dauer)); master.gain.linearRampToValueAtTime(Math.min(1.2, m*(1+0.4*st)), songEnde); }
   }
   SPUREN.forEach(sp=>{ const g = c.createGain(); g.gain.value = mitMix ? S.vol[sp.id]/100 : .8; g.connect(bus); knoten.spur[sp.id]=g; });
   return knoten;
@@ -454,12 +484,17 @@ async function songAbspielen(taste, mitMix){
   stopp(); await audioStart();
   const dauer = puffer.klavier_1.duration;
   const letzte = letzteSpalte(); if(letzte<0) return;
-  const t0 = ctx.currentTime + .08, ende = t0 + (letzte+1)*dauer;
+  letzterMix = mitMix;
+  let p = cursorErlaubt() ? cursorPos : 0; if(p >= letzte+1) p = 0;
+  const jetzt = ctx.currentTime + .08, t0 = jetzt - p*dauer, ende = t0 + (letzte+1)*dauer;   // t0 = gedachter Songanfang
   const knoten = kette(ctx, analyser, t0, ende, mitMix);
   const quellen=[];
   SPUREN.forEach(sp=>{
-    S.raster[sp.id].forEach((id,i)=>{ if(!id) return; const q=ctx.createBufferSource(); q.buffer=puffer[id]; q.connect(knoten.spur[sp.id]); q.start(t0+i*dauer, versatz(id,i,dauer), dauer); quellen.push(q); });
+    S.raster[sp.id].forEach((id,i)=>{ if(!id) return; const start=t0+i*dauer; if(start+dauer<=jetzt) return;
+      const off = Math.max(0, jetzt-start);
+      const q=ctx.createBufferSource(); q.buffer=puffer[id]; q.connect(knoten.spur[sp.id]); q.start(start+off, versatz(id,i,dauer)+off, dauer-off); quellen.push(q); });
   });
+  if(p>0 && taste) taste.dataset.vonVorne = ""; else if(taste) taste.dataset.vonVorne = "1";
   knopf(taste, true);
   const kopfLinie = document.querySelector(".abspielkopf"), r0 = document.querySelector('.lineal[data-spalte="0"]'), r7 = document.querySelector(`.lineal[data-spalte="${SPALTEN-1}"]`);
   const x0 = r0 ? r0.offsetLeft : 0, x1 = r7 ? r7.offsetLeft + r7.offsetWidth : 0;
@@ -467,9 +502,9 @@ async function songAbspielen(taste, mitMix){
   const schritt = () => {
     const t = ctx.currentTime;
     document.querySelectorAll(".spielt").forEach(e=>e.classList.remove("spielt"));
-    if(t>=ende){ const k=taste; stopp(); if(k && k.dataset.nachher) window[k.dataset.nachher](); return; }
-    const pos = Math.max(0,(t-t0)/dauer); const sp = Math.floor(pos);
-    if(t>=t0){ document.querySelectorAll(`[data-spalte="${sp}"]`).forEach(e=>e.classList.add("spielt")); $("#lcdTakt").textContent = String(Math.floor(pos*2)+1); }
+    if(t>=ende){ const k=taste; stopp(); if(k && k.dataset.nachher && k.dataset.vonVorne) window[k.dataset.nachher](); return; }
+    const pos = Math.max(p,(t-t0)/dauer); const sp = Math.floor(pos);
+    if(t>=jetzt){ document.querySelectorAll(`[data-spalte="${sp}"]`).forEach(e=>e.classList.add("spielt")); $("#lcdTakt").textContent = String(Math.floor(pos*2)+1); }
     if(kopfLinie && r0) kopfLinie.style.left = (x0 + (x1-x0)*pos/SPALTEN - 1) + "px";
     wiedergabe.raf = requestAnimationFrame(schritt);
   };
@@ -864,7 +899,7 @@ function seiteA2(){
     <div class="fenster-fuss"><div class="transport"><button data-play id="play">Abspielen</button></div>
       <button id="pruefen">${sch.frei?"Song fertigstellen":(n<GEPRUEFT-1?"Prüfen und weiter":"Prüfen und weiter")}</button>
       ${n>0?`<button class="sek klein" id="zurueck">Einen Schritt zurück</button>`:""}
-      <span class="rueck" id="rueck" style="margin:0"></span></div></div>`;
+      <span class="rueck" id="rueck" style="margin:0"></span>${n>=3?CURSOR_TIPP:""}</div></div>`;
   $("#app").innerHTML = auftrag + `<div class="arbeitsplatz"><div>${fenster}</div>${seite}</div>`;
   if(sch.frei) extrasEingeblendet = true;
   knopf($("#play"), false);
@@ -883,6 +918,7 @@ function seiteA2(){
   document.querySelectorAll("[data-schalter]").forEach(b=>b.onclick=()=>{ const fx=b.dataset.schalter; S.fx[fx].an=!S.fx[fx].an; sichern(); liveFx(); const lief=!!(wiedergabe&&wiedergabe.knoten); seiteA2(); if(lief){ /* Wiedergabe läuft weiter */ } });
   bindeRegler();
   $("#play").onclick = e => songAbspielen(e.currentTarget, n>=3);
+  bindeLineal();
   $("#pruefen").onclick = pruefeSchritt;
   const zb=$("#zurueck"); if(zb) zb.onclick=()=>{ S.schritt--; S.hilfeOffen=false; S.planMarkiert=false; gewaehlt=null; zeige("a2"); };
 }
@@ -979,9 +1015,10 @@ function seiteFertigsong(){
     ${arrangeHTML([], false)}
     <div class="fenster-fuss"><div class="transport"><button data-play data-nachher="nachSong" id="play">Abspielen</button></div>
     <button id="weiter" disabled>Weiter</button>
-    <button class="sek klein" id="zurueck">Zurück zum Sequenzer</button></div></div>`;
+    <button class="sek klein" id="zurueck">Zurück zum Sequenzer</button>${CURSOR_TIPP}</div></div>`;
   knopf($("#play"), false);
   $("#play").onclick = e => songAbspielen(e.currentTarget, true);
+  cursorPos = 0; bindeLineal();
   $("#weiter").onclick = () => { S.profiAngeboten = istExperte(); zeige(S.profiAngeboten ? "experte" : "fortsetzung"); };
   $("#zurueck").onclick = () => { S.schritt = S.eigeneIdee ? SCHRITTE.length-1 : GEPRUEFT-1; zeige("a2"); };
   ergebnisVorbereiten().catch(()=>{});
