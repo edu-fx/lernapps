@@ -392,7 +392,7 @@ const neu = () => ({
   experte:"", experteFertig:false, profiAngeboten:false, fortsetzung:false, songGesendet:false, hinweis15:false, hinweis18:false,
   eigeneIdee:null, vorAbgabe:"a1", quiz:{}, quizFehler:{},
   schrittStart:null, schrittFuer:-1, dreiMin:{}, frageStart:{}, a1tipp:{},
-  punkteStand:null,   // zuletzt gemeldeter Punktestand (für die Pop-ups)
+  punkteStand:null, songGehoert:false,   // zuletzt gemeldeter Punktestand (für die Pop-ups)
 });
 let S = laden() || neu();
 if(S.punkteStand==null) S.punkteStand = punkte().gesamt;
@@ -526,7 +526,7 @@ async function songAbspielen(taste, mitMix){
   const schritt = () => {
     const t = ctx.currentTime;
     document.querySelectorAll(".spielt").forEach(e=>e.classList.remove("spielt"));
-    if(t>=ende){ const k=taste; stopp(); if(k && k.dataset.nachher && k.dataset.vonVorne) window[k.dataset.nachher](); return; }
+    if(t>=ende){ const k=taste; stopp(); if(k && k.dataset.nachher) window[k.dataset.nachher](); return; }
     const pos = Math.max(p,(t-t0)/dauer); const sp = Math.floor(pos);
     if(t>=jetzt){ document.querySelectorAll(`[data-spalte="${sp}"]`).forEach(e=>e.classList.add("spielt")); $("#lcdTakt").textContent = String(Math.floor(pos*2)+1); }
     if(kopfLinie && r0) kopfLinie.style.left = (x0 + (x1-x0)*pos/SPALTEN - 1) + "px";
@@ -1075,15 +1075,15 @@ function pruefung(n){
 /* ---------- fertiger Song, Song-Profis, Fortsetzung ---------- */
 function fehlerGesamt(){ return Object.values(S.a1fehler).reduce((a,b)=>a+b,0) + S.seqFehler; }
 function istExperte(){ return fehlerGesamt()<=3 && S.hilfen===0 && !Object.values(S.a1).includes("loesung"); }
-window.nachSong = () => { const b=$("#weiter"); if(b) b.disabled=false; };
+window.nachSong = () => { S.songGehoert = true; sichern(); const b=$("#weiter"); if(b) b.disabled=false; };
 function seiteFertigsong(){
   $("#app").innerHTML = `<div class="karte"><div class="kicker">Geschafft</div><h2>Euer Song ist fertig!</h2>
-    <p style="margin:0">Hört euch Mias Song einmal ganz an – von Takt 1 bis zum Schluss.</p>
+    <p style="margin:0">Hört euch Mias Song bis zum Schluss an. Ihr könnt den Abspielkopf auch an eine andere Stelle setzen.</p>
     ${S.eigeneIdee===false?`<p class="muted" style="margin:8px 0 0">🔒 Schritt 6 „Eigene Idee“ gibt es nur, wenn ihr nach ${EIGENE_IDEE_MIN} Minuten mit Schritt 1–5 fertig seid.</p>`:""}</div>
     <div class="fenster"><div class="fenster-leiste"><span class="titel">Mias Song · Tonspuren · fertig gemischt</span></div>
     ${arrangeHTML([], false)}
     <div class="fenster-fuss"><div class="transport"><button data-play data-nachher="nachSong" id="play">Abspielen</button></div>
-    <button id="weiter" disabled>Weiter</button>
+    <button id="weiter" ${S.songGehoert?"":"disabled"}>Weiter</button>
     <button class="sek klein" id="zurueck">Zurück zum Sequenzer</button>${CURSOR_TIPP}</div></div>`;
   knopf($("#play"), false);
   $("#play").onclick = e => songAbspielen(e.currentTarget, true);
