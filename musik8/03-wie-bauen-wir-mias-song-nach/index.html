@@ -1078,7 +1078,7 @@ function istExperte(){ return fehlerGesamt()<=3 && S.hilfen===0 && !Object.value
 window.nachSong = () => { S.songGehoert = true; sichern(); const b=$("#weiter"); if(b) b.disabled=false; };
 function seiteFertigsong(){
   $("#app").innerHTML = `<div class="karte"><div class="kicker">Geschafft</div><h2>Euer Song ist fertig!</h2>
-    <p style="margin:0">Hört euch Mias Song bis zum Schluss an. Ihr könnt den Abspielkopf auch an eine andere Stelle setzen.</p>
+    <p style="margin:0">Hört euch Mias Song ein letztes Mal an, bevor ihr euer Ergebnis mit der Klasse teilt.</p>
     ${S.eigeneIdee===false?`<p class="muted" style="margin:8px 0 0">🔒 Schritt 6 „Eigene Idee“ gibt es nur, wenn ihr nach ${EIGENE_IDEE_MIN} Minuten mit Schritt 1–5 fertig seid.</p>`:""}</div>
     <div class="fenster"><div class="fenster-leiste"><span class="titel">Mias Song · Tonspuren · fertig gemischt</span></div>
     ${arrangeHTML([], false)}
