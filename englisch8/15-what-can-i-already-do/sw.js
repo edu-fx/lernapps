@@ -1,6 +1,6 @@
 // Offline-Speicher der Lern-App (von lernapp.py erzeugt). Seite: zuerst Netz (Updates kommen an), sonst Speicher.
 // Bilder, Audio, Schriften: zuerst Speicher. VERSION ändert sich bei jedem Bauen automatisch.
-const VERSION = 'englisch8-15-what-can-i-already-do-8ae8da98';
+const VERSION = 'englisch8-15-what-can-i-already-do-de7737df';
 const CORE = ["./", "./index.html", "./manifest.webmanifest", "./assets/icon-180.png", "./assets/icon-512.png", "./assets/listening_rosa.mp3"];
 
 self.addEventListener('install', e => {
